@@ -235,23 +235,55 @@ function koSearch(event) {
   });
 }
 
+const WARFRAME_KO_CACHE_KEY = "WARFRAME_KO_DATA_CACHE";
+var warframeKoDataPromise = null;
+
 function getData() {
-  return new Promise((res, rej) => {
-    var httpReq = new XMLHttpRequest();
-    httpReq.open(
-      "GET",
-      "https://raw.githubusercontent.com/Dneifiend/warframeWikiToKorean/master/export/warframeKO.json"
-    );
-    httpReq.send();
-    httpReq.addEventListener("loadend", (response) => {
-      var data = JSON.parse(response.target.response);
+  if (WARFRAME_KO_DATA) {
+    return Promise.resolve(WARFRAME_KO_DATA);
+  }
+  if (warframeKoDataPromise) {
+    return warframeKoDataPromise;
+  }
+
+  try {
+    var cached = sessionStorage.getItem(WARFRAME_KO_CACHE_KEY);
+    if (cached) {
+      WARFRAME_KO_DATA = JSON.parse(cached);
+      return Promise.resolve(WARFRAME_KO_DATA);
+    }
+  } catch (err) {
+    try {
+      sessionStorage.removeItem(WARFRAME_KO_CACHE_KEY);
+    } catch (_) {}
+  }
+
+  warframeKoDataPromise = fetch(
+    "https://raw.githubusercontent.com/Dneifiend/warframeWikiToKorean/master/export/warframeKO.json"
+  )
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("HTTP error: " + response.status);
+      }
+      return response.json();
+    })
+    .then((data) => {
       var obj = {};
       Object.keys(data).forEach((e) => {
         obj[e.trim().replace(/\s+/g, " ").toUpperCase()] = data[e];
       });
-      res(obj);
+      WARFRAME_KO_DATA = obj;
+      try {
+        sessionStorage.setItem(WARFRAME_KO_CACHE_KEY, JSON.stringify(obj));
+      } catch (_) {}
+      return obj;
+    })
+    .catch((err) => {
+      warframeKoDataPromise = null;
+      throw err;
     });
-  });
+
+  return warframeKoDataPromise;
 }
 getData().then((e) => {
   WARFRAME_KO_DATA = e;
