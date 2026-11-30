@@ -55,6 +55,9 @@ if (style.styleSheet) {
 document.getElementsByTagName("head")[0].appendChild(style);
 
 (function () {
+  var rightNav = document.querySelector("#right-navigation");
+  if (!rightNav) return;
+
   var btn = document.createElement("button");
   btn.classList.add("search-ko-btn");
 
@@ -67,15 +70,25 @@ cursor: pointer;
 `;
   btn.textContent = "검색";
 
-  document.querySelector("#right-navigation ").append(btn);
+  rightNav.append(btn);
   btn.addEventListener("click", koSearch);
 })();
 
-function koSearch(event) {
-  event.preventDefault();
+var activeOutsideClickHandler = null;
+
+function closeKoSearch() {
   document
     .querySelectorAll(".ko-search-container, .ko-search-container *")
     .forEach((el) => el.remove());
+  if (activeOutsideClickHandler) {
+    document.removeEventListener("click", activeOutsideClickHandler);
+    activeOutsideClickHandler = null;
+  }
+}
+
+function koSearch(event) {
+  event.preventDefault();
+  closeKoSearch();
   var container = document.createElement("div");
   container.classList.add("ko-search-container");
   var input = document.createElement("input");
@@ -112,19 +125,20 @@ function koSearch(event) {
 
   input.addEventListener("keydown", (evt) => {
     if (evt.key == "Escape") {
-      document
-        .querySelectorAll(".ko-search-container, .ko-search-container *")
-        .forEach((el) => el.remove());
+      closeKoSearch();
       return;
     }
 
     if (evt.key == "ArrowDown") {
-      document.querySelector(".search")?.focus();
+      pop.querySelector(".search")?.focus();
       evt.preventDefault();
     } else if (evt.key == "Enter") {
-      window.location.href =
-        "https://wiki.warframe.com/?search=" +
-        encodeURIComponent(document.querySelector(".search").dataset.en);
+      var firstResult = pop.querySelector(".search");
+      if (firstResult?.dataset?.en) {
+        window.location.href =
+          "https://wiki.warframe.com/?search=" +
+          encodeURIComponent(firstResult.dataset.en);
+      }
     } else if (input.value.length < 2) {
       while (pop.childElementCount > 0) {
         pop.childNodes.forEach((node) => node.remove());
@@ -133,7 +147,7 @@ function koSearch(event) {
   });
 
   input.addEventListener("input", (evt) => {
-    if (input.value.length > 1) {
+    if (input.value.length > 1 && koArr) {
       var searchResult = hansearch(koArr, input.value.replace(/\s+/g, "")).mark(
         "b"
       );
@@ -163,33 +177,37 @@ function koSearch(event) {
           li.addEventListener("keydown", (evt) => {
             evt.preventDefault();
             if (evt.key == "Escape") {
-              document
-                .querySelectorAll(
-                  ".ko-search-container, .ko-search-container *"
-                )
-                .forEach((el) => el.remove());
+              closeKoSearch();
               return;
             }
             if (evt.key == "ArrowDown") {
-              input.value = evt.target.nextSibling.dataset.ko;
-              evt.target.nextSibling.focus();
+              var nextItem = evt.currentTarget.nextElementSibling;
+              if (nextItem) {
+                input.value = nextItem.dataset.ko || input.value;
+                nextItem.focus();
+              }
             } else if (evt.key == "ArrowUp") {
-              input.value = evt.target?.previousSibling?.dataset?.ko || input.value;
-              evt?.target?.previousSibling?.focus();
+              var prevItem = evt.currentTarget.previousElementSibling;
+              if (prevItem) {
+                input.value = prevItem.dataset.ko || input.value;
+                prevItem.focus();
+              } else {
+                input.focus();
+              }
             } else if (evt.key == "Backspace") {
               input.value = input.value.slice(0, -1);
               input.focus();
             } else if (evt.key == "Enter") {
               window.location.href =
                 "https://wiki.warframe.com/?search=" +
-                encodeURI(Object.keys(result)[0]);
+                encodeURIComponent(Object.keys(result)[0]);
             }
           });
 
           li.addEventListener("click", (evt) => {
             window.location.href =
               "https://wiki.warframe.com/?search=" +
-              encodeURI(Object.keys(result)[0]);
+              encodeURIComponent(Object.keys(result)[0]);
           });
 
           return li;
@@ -200,16 +218,6 @@ function koSearch(event) {
       }
 
       pop.append(...res);
-
-      document
-        ?.querySelector("li.search:first-child")
-        ?.addEventListener("keydown", (evt) => {
-          
-          if (evt.key == "ArrowUp") {
-            input.focus();
-          }
-          evt.preventDefault();
-        });
     } else {
       while (pop.childElementCount > 0) {
         pop.childNodes.forEach((node) => node.remove());
@@ -217,22 +225,13 @@ function koSearch(event) {
     }
   });
 
-  document.addEventListener("click", (evt) => {
-
-    if (
-      evt.target.id == "ko-search-input" ||
-      evt.target.className == "search" ||
-      evt.target.className == "search-ko-btn" ||
-      evt.target?.parentElement?.parentElement?.className == "search-ko-btn"
-    ) {
+  activeOutsideClickHandler = (evt) => {
+    if (evt.target?.closest?.("#ko-search-input, li.search, .search-ko-btn")) {
       return;
-    } else {
-      console.log("do remove");
-      document
-        .querySelectorAll(".ko-search-container, .ko-search-container *")
-        .forEach((el) => el.remove());
     }
-  });
+    closeKoSearch();
+  };
+  document.addEventListener("click", activeOutsideClickHandler);
 }
 
 const WARFRAME_KO_CACHE_KEY = "WARFRAME_KO_DATA_CACHE";
@@ -311,7 +310,10 @@ async function wikiTrans() {
       }
     });
   
-    document.querySelector("#searchInput").placeholder = "검색 버튼 클릭하여 한국어 검색 ➡️"
+  var searchInput = document.querySelector("#searchInput");
+  if (searchInput) {
+    searchInput.placeholder = "검색 버튼 클릭하여 한국어 검색 ➡️";
+  }
 }
 
 async function searchEng(en) {
