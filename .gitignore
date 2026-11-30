@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Downloaded official PublicExport indexes & manifests
+index_en.txt
+index_en.txt.lzma
+index_ko.txt
+index_ko.txt.lzma
+app_appdata/
+
+# Intermediate build output (export/warframeKO.json stays tracked for the Chrome extension)
+export/totalData.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
